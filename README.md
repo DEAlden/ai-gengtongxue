@@ -34,7 +34,22 @@
 <a id="start"></a>
 ## 安装与试跑
 
-需要 Python 3.12 或 3.13。以下命令适用于装有 [uv](https://docs.astral.sh/uv/) 的 macOS 或 Linux，在 Codex 的技能目录内创建独立环境。已有同名目录时，先检查本地修改。
+在 **Codex** 或 **Antigravity** 里，把这句话发给 Agent 就行。
+
+```text
+请把 https://github.com/DEAlden/ai-gengtongxue 安装为当前工具的全局 Skill，装好依赖并跑通自带示例。
+```
+
+装好后，新开一个会话，附上论文，试试这句。
+
+```text
+用 ai-gengtongxue 核查这篇公开论文，自动查找基线原文和官方代码，给出能复算的证据。
+```
+
+<details>
+<summary>手动安装到 Codex（macOS / Linux）</summary>
+
+需要 Python 3.12 或 3.13。以下命令用 [uv](https://docs.astral.sh/uv/) 在技能目录内创建独立环境。已有同名目录时，先检查本地修改。
 
 ```bash
 SKILL_DIR="$(printenv CODEX_HOME || echo "$HOME/.codex")/skills/ai-gengtongxue"
@@ -47,8 +62,12 @@ bash scripts/run.sh examples/scores.csv examples/rewards.csv --out work/demo
 
 打开 `work/demo/report.html` 查看结果。每次运行都使用新输出目录，避免覆盖已有证据。只用命令行时，可把仓库克隆到任意工作目录。[其他环境与文件格式](references/inputs.md)
 
+</details>
+
 <details>
-<summary><strong>Windows PowerShell 安装与试跑</strong></summary>
+<summary>手动安装到 Codex（Windows PowerShell）</summary>
+
+需要 Python 3.12 或 3.13 和 [uv](https://docs.astral.sh/uv/)。
 
 ```powershell
 $CodexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }
@@ -61,13 +80,6 @@ uv pip install --python .audit-env/Scripts/python.exe -r scripts/requirements.tx
 ```
 
 </details>
-
-在 Codex 新会话里附上材料后，可以这样提问。
-
-```text
-用 $ai-gengtongxue 核查这篇公开论文。请自行查找基线原文和官方代码，
-先核对最影响结论的图表。每一项给出原文位置、复算过程、合理解释和待补证据。
-```
 
 <a id="demo"></a>
 ## 论文说平均领先 0.2，计算器有不同意见
