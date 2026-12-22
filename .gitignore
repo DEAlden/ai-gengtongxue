@@ -1,0 +1,15 @@
+# Local environments
+.venv/
+.audit-env/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+# Manuscripts, logs and generated audit reports stay local
+/work/
+/private/
+/outputs/
+/reruns/
+*.pdf
+*.log
