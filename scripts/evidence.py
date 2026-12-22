@@ -132,6 +132,10 @@ def check_claims(a):
     pattern = re.compile(
         r"(?i)(?P<verb>improv\w*|outperform\w*|exceed\w*|beat\w*|gain\w*|reduc\w*|提升|提高|增加|超过|高出|降低|减少|下降)[^。\n;；!?]{0,85}?(?:\bby\s+(?:an?\s+)?|了|达|为|约|(?<=[\u4e00-\u9fff]))?\s*(?P<amount>\d{1,3}(?:\.\d+)?)\s*(?P<unit>percentage\s+points?|个百分点|p\.?p\.?\b|points?\b|分(?=。|[，,\s])|%|％)"
     )
+    # Absolute changes in loss and error metrics have no percentage unit.
+    scalar = re.compile(
+        r"(?i)(?:\b(?:reduce[sd]?|decrease[sd]?|lower(?:s|ed)?|improve[sd]?)\s+(?:the\s+)?(?:MAE|MSE|RMSE|HD95|loss|perplexity|PPL)\s+by\s+|(?:MAE|MSE|RMSE|HD95|loss|perplexity|PPL)\s*(?:下降|降低|减少)(?:了)?\s*)(?P<amount>\d{1,6}(?:\.\d+)?)(?![\w%％]|\.\d|\s*(?:%|％|percentage|points?\b|pp\b|个?百分点|倍|ms\b|mm\b))"
+    )
     for src, parts in a.passages.items():
         if a.is_ref(src) or src.lower().endswith((".bib", ".log")):
             continue
@@ -142,9 +146,9 @@ def check_claims(a):
                 sent = " ".join(sentence.replace(r"\%", "%").split())
                 if not sent or len(sent) > 800:
                     continue
-                for match in pattern.finditer(sent):
+                for match in list(pattern.finditer(sent))+list(scalar.finditer(sent)):
                     amount, tol = val(match["amount"])
-                    unit = match["unit"]
+                    unit = match.groupdict().get("unit", "absolute")
                     relative = unit in ("%", "％")
                     loc = pos + "，原文 " + sent[:125]
                     if relative and not re.search(
@@ -199,7 +203,7 @@ def check_claims(a):
                         factor = 1
                         if (
                             not relative
-                            and unit.lower() not in ("point", "points", "分")
+                            and unit.lower() not in ("point", "points", "分", "absolute")
                             and max(x, y) <= 1
                             and "%" not in rows[ours][j] + rows[peer][j]
                         ):
@@ -262,6 +266,7 @@ def check_claims(a):
                             else " 个百分点"
                         )
                     )
+                    if unit == "absolute": displayunit = ""
                     why = f"{col} 列，本文 {x:g}，对照 {y:g}。按指标方向计算为 {delta:.6g}{displayunit}，原文为 {amount:g}{displayunit}。"
                     nxt = "检查比较对象、绝对与相对变化、是否另有实验设置和四舍五入。"
                     trace(

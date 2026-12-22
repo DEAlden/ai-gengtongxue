@@ -12,6 +12,10 @@
 
 **ai-gengtongxue** 是一个开源的论文核查 Skill。把论文、对照文献或实验记录交给它，可以定位需要复查的图表，重算关键数字，并把原文、计算结果和证据缺口放进同一份报告。可在 Codex 中使用，也可直接运行 Python 脚本。
 
+> **默认开启 Agent 自主检索。** 核查公开论文，只需给标题、链接或公开 PDF。Agent 会主动查原文、关键基线和官方代码，展示来源链接与证据位置，并把“已查原文、线索待核、未取得”分开列在报告里。你不用先列参考文献，也不用逐条确认。
+>
+> 想只看手头材料，直接说“只查附件，不联网”。[查看检索流程和报告字段](references/search.md)
+
 <a id="why"></a>
 ## 从 ETH Zürich 核查 ICLR 2027 投稿说起
 
@@ -43,7 +47,7 @@
 装好后，新开一个会话，附上论文，试试这句。
 
 ```text
-用 ai-gengtongxue 核查这篇公开论文，自动查找基线原文和官方代码，给出能复算的证据。
+用 ai-gengtongxue 核查这篇公开论文。
 ```
 
 <details>
@@ -117,7 +121,7 @@ uv pip install --python .audit-env/Scripts/python.exe -r scripts/requirements.tx
 <a id="evidence"></a>
 ## 怎样读一份报告
 
-先打开 **`report.html`**，再回到原始页面查证。`report.md` 方便引用，`audit.json` 保留输入摘要和运行参数。有对应证据时还会生成 `evidence.csv`、`curves.csv` 和逐点对照文件。
+先打开 **`report.html`**。Agent 核查公开论文时会附上公开资料检索记录，便于从链接回到相应版本和图表。`report.md` 方便引用，`audit.json` 保留输入摘要和运行参数。有对应证据时还会生成 `evidence.csv`、`curves.csv` 和逐点对照文件。
 
 - **可复算差异**　写明使用的分母、权重、舍入方式和复算结果。
 - **待核线索**　先排除图例、共用对照、重复导出、单位换算等正常解释。
@@ -135,7 +139,7 @@ uv pip install --python .audit-env/Scripts/python.exe -r scripts/requirements.tx
 </details>
 
 > [!IMPORTANT]
-> **保密材料请先核对使用权限。** 命令行默认离线，只有显式使用 `--online-doi` 才向 Crossref 发送 DOI。智能体可以另行检索公开资料，其运行环境也可能使用云端服务。涉及未公开稿件、审稿内容或个人数据时，先核对所在机构和会刊的规则，避免外发原文与报告。
+> **保密材料请先核对使用权限。** 命令行默认离线，只有显式使用 `--online-doi` 才向 Crossref 发送 DOI。Agent 默认自主检索公开资料，其运行环境也可能使用云端服务。涉及未公开稿件、审稿内容或个人数据时，先核对所在机构和会刊的规则，避免外发原文与报告。
 
 ## 复查与贡献
 
@@ -145,6 +149,7 @@ uv pip install --python .audit-env/Scripts/python.exe -r scripts/requirements.tx
 .audit-env/bin/python scripts/selftest.py
 .audit-env/bin/python scripts/test_upgrade.py
 .audit-env/bin/python scripts/test_plots.py
+.audit-env/bin/python scripts/test_sources.py
 ```
 
 [技能入口](SKILL.md)　/　[综合核查手册](references/integrity.md)　/　[论文与代码核查](references/evidence.md)　/　[致谢与引用](references/sources.md)

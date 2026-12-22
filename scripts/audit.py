@@ -11,6 +11,7 @@ for key in (
     "MKL_NUM_THREADS",
 ):
     os.environ[key] = "1"
+import source_record
 import argparse, hashlib, platform, datetime
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -48,6 +49,7 @@ def parse(argv):
         default=[],
         help="相对于源码根目录的入口文件，可重复",
     )
+    p.add_argument("--sources",type=Path,metavar="JSON",help="并入 Agent 的公开资料检索记录，不访问文件内的链接")
     p.add_argument("--out", required=True, type=Path, help="新目录，拒绝覆盖")
     p.add_argument("--pages", help="所有 PDF 的物理页号，例如 1,3-5")
     p.add_argument("--skip-rng", action="store_true", help="跳过随机序列比对")
@@ -179,6 +181,7 @@ class Audit:
         self.args = args
         self.out = args.out
         self.sources = {}
+        self.public_sources = {}
         self.findings = []
         self.warnings = []
         self.counts = Counter()
@@ -369,9 +372,10 @@ class Audit:
             options={
                 k: v
                 for k, v in vars(self.args).items()
-                if k not in ("out", "files", "reference", "curve", "raw", "project")
+                if k not in ("out", "files", "reference", "curve", "raw", "project", "sources")
             },
             sources=self.sources,
+            public_sources=self.public_sources,
             evidence=self.trace,
             import_graph=getattr(self, "import_graph", []),
             counts=dict(self.counts),
@@ -392,6 +396,7 @@ def main():
     a = Audit(opt)
     for role, f in files:
         a.load(role, f)
+    source_record.capture(a)
     a.check()
     evidence.record(a)
     render.save(a)
@@ -400,6 +405,7 @@ def main():
     )
     for msg in a.warnings[:10]:
         print("注意，" + msg, file=sys.stderr)
+    print(source_record.display(a))
     print(a.out / "report.html")
     return 2 if a.failed else 0
 

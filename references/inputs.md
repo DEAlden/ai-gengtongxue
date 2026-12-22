@@ -12,7 +12,11 @@ uv pip install --python .audit-env/bin/python -r scripts/requirements.txt
 
 没有 uv 时可用 `python3 -m venv .audit-env` 和该环境的 `python -m pip install -r scripts/requirements.txt`。在 Windows 使用虚拟环境中的 `Scripts/python.exe` 调用 `scripts/audit.py`。
 
-运行 `python scripts/selftest.py` 和 `python scripts/test_upgrade.py` 可在临时目录中执行本地合成测试，不读取论文或个人材料。该命令中的 python 须为安装了上述依赖的解释器。
+运行 `python scripts/selftest.py`、`python scripts/test_upgrade.py`、`python scripts/test_plots.py` 和 `python scripts/test_sources.py` 可执行本地合成测试，不读取论文或个人材料。该命令中的 python 须为安装了上述依赖的解释器。
+
+## 公开资料检索
+
+公开论文默认由 Agent 查找对照资料并填写 [检索记录](search.md)。脚本的 `--sources` 参数读取本地 JSON，展示来源和复核状态，不会打开清单里的网址或其他文件。直接使用命令行时仍可离线检查。
 
 ## 文件与角色
 

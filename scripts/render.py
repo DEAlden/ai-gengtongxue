@@ -3,6 +3,7 @@
 import base64, csv, html, json, re
 from pathlib import Path
 from collections import Counter
+import source_record
 import cv2 as cv
 import numpy as np
 
@@ -78,9 +79,18 @@ def save(a):
         f"本次读取 {len(a.sources)} 份材料，提取 {len(a.curves)} 条折线、{len(a.images)} 个位图对象和 {a.counts['tables']} 个表格或数据区域。",
         "清单按可复算差异和待核线索区分。没有命中只代表当前材料与规则的检查结果，动机和责任需要独立调查。",
         "",
-        "## 文件与限制",
+        "## 公开资料检索",
+        "",
+        source_record.display(a),
         "",
     ]
+    for s in a.public_sources.get('entries',[]):
+        blocks += ["",f"### {s['state']}　{text(s['title'])}", "",
+                   ' / '.join(text(s[k]) for k in ('accessed','version','location') if s.get(k)),
+                   "",text(s['note'])]
+        if s.get("url"):blocks+=["", "<"+s["url"]+">"]
+        if s.get("sha256"):blocks+=["", "本次输入　"+text(s["file"])+"　SHA-256　"+s["sha256"]]
+    blocks+=["","## 文件与限制",""]
     blocks.extend(
         "- " + text(k) + "，" + text(v["status"]) for k, v in a.sources.items()
     )
@@ -109,7 +119,7 @@ def save(a):
 
 def limits(a):
     v = [
-        "仅比对所给文件。未查询全网相似论文，未执行被查代码或重跑训练。署名、伦理、同行评审和披露情况需要人工核实。"
+        "脚本依据本次输入做本地比对。公开资料条目由 Agent 记录，脚本不自动验证网页内容。未执行被查代码或重跑训练。署名、伦理、同行评审和披露情况需要人工核实。"
     ]
     if any("pages" in z for z in a.sources.values()):
         v.append(
@@ -200,6 +210,20 @@ def card(a, f):
     <p>{h(f["observation"])}</p>{extra}<p class="next">{h(f["followup"])}</p></article>'''
 
 
+def source_panel(a):
+    summary=h(source_record.display(a))
+    records=a.public_sources.get('entries',[])
+    if not records:return '<p class="muted">'+summary+'</p>'
+    rows=[]
+    for s in records:
+        label=h(s['title'])
+        if s.get('url'):
+            label=f'<a href="{h(s["url"])}" target="_blank" rel="noreferrer noopener">{label}</a>'
+        loc=" / ".join(h(s[k]) for k in ('version','location','accessed') if s.get(k))
+        mark=f"<div class='muted'>本次输入　{h(s['file'])}　SHA-256　{h(s['sha256'])}</div>" if s.get("file") else ""
+        rows.append(f'<div class="sourceitem"><b>{h(s["state"])}</b>　{label}<div class="muted">{loc}</div><p>{h(s["note"])}</p>{mark}</div>')
+    return f'<details open class="sources"><summary>公开资料检索　{summary}</summary>{"".join(rows)}</details>'
+
 def evidence_panel(a):
     if not a.trace:
         return ""
@@ -216,6 +240,26 @@ def evidence_panel(a):
     <a class="download" download="evidence.csv" href="data:text/csv;base64,{download}">导出证据表 CSV</a>
     <div class="trace-scroll"><table><thead><tr><th>核查项</th><th>位置</th><th>原文或观察</th><th>对照位置</th><th>对照值或记录号</th><th>状态</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div></details>"""
 
+
+def group_cards(a):
+    # Group same-page comparisons for display only, without suppressing any evidence.
+    by_key={}
+    for f in a.findings:
+        group_key=f['id']
+        if f['code'] in ('image_exact','image_region','curve_affine') and len(f['where'])==2:
+            p=[re.match(r'^(.+?，PDF 第 \d+ 页)，',x) for x in f['where']]
+            if all(p) and p[0][1]==p[1][1]:
+                group_key=(f['code'],p[0][1])
+        by_key.setdefault(group_key,[]).append(f)
+    cards=[]
+    for key,fs in by_key.items():
+        if len(fs)<2:
+            cards.append(card(a,fs[0]))
+            continue
+        heading=h(key[1])+'　'+h(fs[0]['title'])
+        rows=''.join(card(a,v) for v in fs)
+        cards.append(f'<details class="similar"><summary>{heading}　<span>{len(fs)} 条</span></summary><p>先核对图注、共用输入、架构示意和坐标轴，再逐项看证据。这里按页面归类，保留全部提示。</p>{rows}</details>')
+    return ''.join(cards)
 
 def document(a, data):
     stats = [
@@ -241,13 +285,14 @@ def document(a, data):
         LIMITS="<ul>"
         + "".join(f"<li>{h(v)}</li>" for v in a.warnings + limits(a))
         + "</ul>",
+        SOURCES=source_panel(a),
         TRACE=evidence_panel(a),
         FILES="<pre>" + h(json.dumps(config, ensure_ascii=False, indent=2)) + "</pre>",
         OPTIONS="".join(
             f'<option value="{h(k)}">{h(k)} ({v})</option>'
             for k, v in Counter(f["title"] for f in a.findings).items()
         ),
-        CARDS="".join(card(a, f) for f in a.findings),
+        CARDS=group_cards(a),
     )
     template = Path(__file__).with_name("view.html").read_text(encoding="utf-8")
     return re.sub(r"@@([A-Z]+)@@", lambda m: subs[m[1]], template)

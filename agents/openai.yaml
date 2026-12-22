@@ -1,4 +1,4 @@
 interface:
   display_name: "ai-gengtongxue"
-  short_description: "核对论文图表、统计结论、引用、代码和实验记录，区分可复算错误与待核线索"
-  default_prompt: "请用 $ai-gengtongxue 核查论文与实验材料，按需自动查找公开对照资料，列出证据位置、复算结果、合理解释和仍需补充的材料。"
+  short_description: "默认主动检索公开原文、基线与官方代码，展示来源链接和可复算证据"
+  default_prompt: "请用 $ai-gengtongxue 核查这篇公开论文。自主查找原文、基线论文和官方代码，展示核对过的来源链接、证据位置、复算结果和未查到的材料。"

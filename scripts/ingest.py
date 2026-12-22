@@ -48,10 +48,25 @@ def pdf_rows(a, src, loc, page):
             lines.append((y, []))
         lines[-1][1].append((x, w[4], w[0], w[2]))
     chunks = []
+    partial_rows=[]; has_cost=False
     for n, (y, line) in enumerate(lines):
         line.sort()
+        # Superscripts often flatten to "2.3 · 1019". Avoid silently treating the
+        # exponent as a result column. Preserve the leading score cells only.
+        for j in range(2,len(line)-1):
+            if (line[j][1] in ("·","×","⋅") and re.fullmatch(r"10\^?[+−-]?\d{1,3}",line[j+1][1])
+                and num(line[j-1][1]) is not None and any(num(t[1]) is not None for t in line[:j-1])):
+                a.counts["scientific_suffix_skipped"]+=1
+                has_cost=True
+                line=line[:j-1]
+                a.warn(loc+" 部分行末含科学计数法。仅尝试读取前方能对齐的成绩列，计算成本及缺项行请回看原页。")
+                break
         ids = [j for j, z in enumerate(line) if num(z[1]) is not None]
         if len(ids) < 2:
+            if len(ids)==1 and ids[0]>0 and ids[0]==len(line)-1:
+                name=" ".join(t[1] for t in line[:-1])
+                if len(name)<75 and re.search(r"[A-Za-z\u4e00-\u9fff]",name):
+                    partial_rows.append((n,line[0][2],line[-1][0],name,line[-1][1]))
             continue
         # Collect only rows with a label immediately before a numeric suffix.
         end = len(line)
@@ -97,7 +112,9 @@ def pdf_rows(a, src, loc, page):
             continue
         y, xx, _, n = c[0]
         headers = []
-        for py, ln in reversed(lines[max(0, n - 5) : n]):
+        header_row=None
+        for row_id in reversed(range(max(0,n-5),n)):
+            py,ln=lines[row_id]
             if y - py > 48 or sum(num(t[1]) is not None for t in ln) >= 2:
                 continue
             cols = [[] for _ in xx]
@@ -106,7 +123,9 @@ def pdf_rows(a, src, loc, page):
                 gap = min([abs(xx[j] - v) for k, v in enumerate(xx) if j != k] or [30])
                 if abs(x - xx[j]) < max(9, gap * 0.49):
                     cols[j].append(s)
+            if any(num(s) is not None for col in cols for s in col):continue
             if sum(map(bool, cols)) >= math.ceil(len(xx) / 2):
+                header_row=row_id
                 headers = [
                     " ".join(v) if v else "col" + str(j + 1) for j, v in enumerate(cols)
                 ]
@@ -125,7 +144,19 @@ def pdf_rows(a, src, loc, page):
                 ):
                     headers[-1] = "Avg"
                     break
-        rows = [["method"] + headers] + [z[2] for z in c]
+        values={z[3]:z[2] for z in c}
+        # In mixed score/cost tables retain a one-cell row only when the left
+        # edge and the score position both match. Leave other cells empty.
+        if has_cost and header_row is not None and len(c)>=3 and len(xx)==2:
+            left=lines[n][1][0][2]
+            for item,l,x,title,value in partial_rows:
+                if not header_row<item<c[-1][3] or item in values or abs(l-left)>3:continue
+                j=min(range(len(xx)),key=lambda k: abs(xx[k]-x))
+                if abs(xx[j]-x)<=min(6,abs(xx[1]-xx[0])*.3):
+                    z=[title,"",""];z[j+1]=value;values[item]=z
+                    a.counts["partial_score_rows"]+=1
+            y=lines[min(values)][0]
+        rows=[["method"]+headers]+[values[i] for i in sorted(values)]
         label = f"{loc}，表格区域 {idx + 1}，纵坐标 {y:.1f} 至 {c[-1][0]:.1f} pt"
         analyse(a, src, label, rows, "pdf")
         a.pdf_tables.append(dict(where=label, rows=rows))
